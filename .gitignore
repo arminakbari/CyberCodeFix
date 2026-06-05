@@ -2,3 +2,7 @@
 __pycache__/
 *.pyc
 venv/
+
+scanners/temp.json
+.idea/
+__pycache__/
