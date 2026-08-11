@@ -5,8 +5,8 @@ def run_nuclei_scan(url, output_file):
     # Ensure the scanners directory exists before writing logs
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
 
-    # Path targeting your system Nuclei binary installation engine
-    nuclei_path = r"C:\nuclei-tool\nuclei.exe"
+    # Falls back to "nuclei" on PATH; override via NUCLEI_PATH env var if installed elsewhere
+    nuclei_path = os.environ.get("NUCLEI_PATH", "nuclei")
 
     command = [
         nuclei_path,

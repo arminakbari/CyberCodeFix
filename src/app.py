@@ -1,12 +1,19 @@
 import sys
 import os
+from io import BytesIO
 
-# Absolute path injection: Forces Python to look at your main project directory
-sys.path.append(r"C:\Users\armin\IdeaProjects\CyberCodeFix")
+# Makes the project root importable regardless of where this script is launched from
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from flask import Flask, request, render_template
+from dotenv import load_dotenv
+load_dotenv()
+
+from flask import Flask, request, render_template, send_file
+from xhtml2pdf import pisa
 from scanners.scanners import run_nuclei_scan
-from llm_logic.translator import generate_bericht
+from llm_logic.translator import generate_report
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 app = Flask(__name__)
 
@@ -18,42 +25,35 @@ def home():
 @app.route('/scan', methods=['POST'])
 def scan():
     url = request.form['url']
-    # Saves results cleanly inside your newly generated scanners directory
-    output_path = r"C:\Users\armin\IdeaProjects\CyberCodeFix\scanners\temp.json"
+    # Saves results cleanly inside the scanners directory
+    output_path = os.path.join(BASE_DIR, "scanners", "temp.json")
 
     print(f"[+] Launching target security scan against: {url}")
     run_nuclei_scan(url, output_path)
 
-    print("[+] Processing JSON payload via Gemini AI Engine...")
-    bericht_content = generate_bericht(output_path)
+    print("[+] Processing JSON payload via OpenAI...")
+    report_content = generate_report(output_path)
 
-    # Passes data to your professional results page layout view
-    return render_template('report.html', url=url, bericht=bericht_content)
-
-from io import BytesIO
-from flask import render_template, request, send_file, make_response
-from xhtml2pdf import pisa
-from llm_logic.translator import generate_bericht
-
-# ... deine bestehenden Routes ...
+    # Passes data to the results page layout view
+    return render_template('report.html', url=url, report=report_content)
 
 @app.route('/export_pdf', methods=['POST'])
 def export_pdf():
-    # Holt den generierten HTML-Bericht aus dem Formular/Session
-    bericht_html = request.form.get('bericht_html', '')
+    # Retrieves the generated HTML report from the form
+    report_html = request.form.get('report_html', '')
 
-    # Erstellt einen In-Memory-Speicher-Buffer für die PDF
+    # Creates an in-memory buffer for the PDF
     pdf_buffer = BytesIO()
 
-    # Konvertiert das HTML direkt in eine PDF
-    pisa_status = pisa.CreatePDF(bericht_html, dest=pdf_buffer)
+    # Converts the HTML directly into a PDF
+    pisa_status = pisa.CreatePDF(report_html, dest=pdf_buffer)
 
     if pisa_status.err:
-        return "Fehler bei der PDF-Generierung", 500
+        return "Error generating PDF", 500
 
     pdf_buffer.seek(0)
 
-    # Gibt die Datei direkt als Download an den Browser zurück
+    # Returns the file as a direct download to the browser
     return send_file(
         pdf_buffer,
         mimetype='application/pdf',
