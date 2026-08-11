@@ -1,74 +1,63 @@
-import json
-# Wir importieren hier das brandneue google-genai Paket
-from google import genai
+import os
+from openai import OpenAI
+
+# Der Client liest automatisch os.environ.get("OPENAI_API_KEY")
+client = OpenAI()
 
 def generate_bericht(json_log_path):
-    vulnerabilities = []
-
-    # 1. Scandaten einlesen
     try:
         with open(json_log_path, 'r', encoding='utf-8') as f:
-            for line in f:
-                cleaned_line = line.strip()
-                if not cleaned_line:
-                    continue
-                try:
-                    vulnerabilities.append(json.loads(cleaned_line))
-                except json.JSONDecodeError:
-                    continue
+            raw_data = f.read()
     except Exception as e:
-        return f"Fehler beim Lesen der Scandaten: {str(e)}"
+        return f"<div class='error'>Fehler beim Lesen der Scandatei: {str(e)}</div>"
 
-    if not vulnerabilities:
-        return "Keine kritischen Schwachstellen vom Scanner identifiziert."
+    system_prompt = r"""
+    Du bist CyberCodeFix, ein KI-System für automatisierte Schwachstellenbehebung.
+    Deine Aufgabe ist es, unstrukturierte Nuclei-Scanergebnisse zu analysieren und einen zweigeteilten Bericht als valides HTML (ohne ```html Wrappings) zu generieren.
 
-    findings_summary = json.dumps(vulnerabilities, indent=2)
+    Halte dich STRIKT an folgende Struktur und Sprache:
 
-    # 2. Prompt für absolute Verständlichkeit optimieren
-    prompt = f"""
-    Du bist ein IT-Sicherheits-Auditor. Übersetze diese technischen Scandaten in einen Bericht, den ein Geschäftsführer OHNE IT-Kenntnisse in 1 Minute versteht.
-    
-    WICHTIGE REGLEN:
-    - Gib NUR den reinen Inhalt für die Abschnitte aus. Keine <html>, <head> oder <body> Tags! Die Seite existiert schon!
-    - Nutze normales HTML wie <h3>, <p>, <ul>, <li> und CSS-Klassen für Farben.
+    <h1>KI-generierter Sicherheits-Gesundheitsbericht & Code-Fix</h1>
 
-    Erstelle genau diese Struktur:
-
-    <div class="section">
-        <h2 style="color: #0056b3;">📊 KAUFMÄNNISCHER SICHERHEITS-CHECK (Für die Geschäftsführung)</h2>
-        <p><strong>Was wurde geprüft?</strong> Die Sichtbarkeit Ihrer Systeme im Internet und der Schutz Ihrer Kundendaten.</p>
-        
-        <div style="background: #fdf2f2; border-left: 5px solid #d9534f; padding: 15px; margin-bottom: 20px; border-radius: 4px;">
-            <h3 style="color: #d9534f; margin-top:0;">🔴 KRITISCH: Schutz der Kunden-Anmeldungen unvollständig</h3>
-            <p><strong>Das Problem im Alltag:</strong> Das System verteilt digitale "Einlasskarten" (Session-Cookies) an Ihre Nutzer, sperrt diese aber nicht im digitalen Tresor ein. Wenn Ihre Kunden in einem öffentlichen WLAN (z.B. Café oder Hotel) arbeiten, könnten Diebe diese Einlasskarte kopieren und sich ohne Passwort in die Konten Ihrer Kunden einloggen.</p>
-            <p><strong>Finanzielles Risiko:</strong> Sehr hoch. Datenklau, rechtliche Strafen durch die DSGVO und massiver Vertrauensverlust bei Ihren Kunden.</p>
-            <p><strong>Handlungsempfehlung:</strong> Muss innerhalb von 48 Stunden von der IT behoben werden (Schutzeinstellungen für Cookies aktivieren).</p>
-        </div>
-
-        <div style="background: #fff9e6; border-left: 5px solid #f0ad4e; padding: 15px; margin-bottom: 20px; border-radius: 4px;">
-            <h3 style="color: #f0ad4e; margin-top:0;">🟡 WARNUNG: Bauplan Ihrer Webseite öffentlich einsehbar</h3>
-            <p><strong>Das Problem im Alltag:</strong> Die detaillierte technische Dokumentation (Swagger UI) Ihrer Systeme liegt offen im Internet. Das ist so, als ob der detaillierte Bauplan Ihres Firmengebäudes inklusive aller Notausgänge und Schloss-Typen an der Außenwand für jeden Passanten lesbar klebt. Ein Einbrecher muss nicht mehr suchen, er weiß genau, wo die Schwachstellen sind.</p>
-            <p><strong>Finanzielles Risiko:</strong> Mittleres Risiko. Erleichtert gezielte Angriffe und Industriespionage massiv.</p>
-            <p><strong>Handlungsempfehlung:</strong> Innerhalb der nächsten 2 Wochen für die Öffentlichkeit sperren lassen.</p>
-        </div>
+    <!-- TEIL 1: FÜR LAIEN / MANAGEMENT -->
+    <div class="management-summary">
+        <h2>1. Übersicht & Risikobewertung (Laienverständlich)</h2>
+        <p>Führe hier ALLE gefundenen Probleme auf. Erkläre jedes Problem in einfacher Alltagssprache ohne Fachjargon.</p>
+        <ul>
+            <li>
+                <strong>[Name des Problems]:</strong> 
+                <em>Was bedeutet das im Alltag?</em> [Erklärung für Laien] <br>
+                <em>Risiko:</em> [Gering / Mittel / Hoch] – [Was könnte im schlimmsten Fall passieren?]
+            </li>
+        </ul>
     </div>
 
-    <div class="section">
-        <h2 style="color: #0056b3;">🛠️ TECHNISCHER ANHANG (Nur für die IT-Abteilung / Entwickler)</h2>
-        <p>Geben Sie diesen Abschnitt direkt an Ihre Programmierer weiter. Er enthält die exakten technischen Daten und Code-Fixes:</p>
-        <pre><code>{findings_summary}</code></pre>
-        <p>Die Entwickler sollen für alle Session-Cookies die Attribute 'Secure', 'HttpOnly' und 'SameSite=Strict' erzwingen sowie den Pfad /swagger/ mittels IP-Whitelisting auf dem Reverse-Proxy blockieren.</p>
+    <hr>
+
+    <!-- TEIL 2: FÜR IT & ENTWICKLER -->
+    <div class="technical-fixes">
+        <h2>2. Technische Details & Code-Fixes (Für IT / Entwickler)</h2>
+        <p>Geben Sie diesen Abschnitt direkt an Ihr Entwicklerteam oder Ihre Systemadministration weiter.</p>
+
+        <!-- Für jede Schwachstelle einen konkreten Fix anbieten -->
+        <h3>[Name der Schwachstelle]</h3>
+        <p><strong>CWE / Kategorie:</strong> [z.B. CWE-200 / Misconfiguration]</p>
+        <p><strong>Handlungsempfehlung:</strong> [Technische Kurzbeschreibung]</p>
+        <pre><code>
+        <!-- Hier den exakten, validierten Code-Patch (Nginx, Java, Node.js etc.) einfügen -->
+        </code></pre>
     </div>
     """
 
-    # 3. Aufruf der neuen, stabilen Gemini-API
     try:
-        # Hier nutzen wir den neuen Client, der deinen funktionierenden Key erzwingt
-        client = genai.Client(api_key="AIzaSyBAtg4A0ezkDWpflKH9KBVg7wGZOuievds")
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=prompt,
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"Scan-Rohdaten:\n{raw_data}"}
+            ],
+            temperature=0.2
         )
-        return response.text
+        return response.choices[0].message.content
     except Exception as e:
-        return f"Fehler bei der Kommunikation mit der neuen Gemini-API: {str(e)}"
+        return f"<div class='error'>Fehler bei der OpenAI API-Anfrage: {str(e)}</div>"

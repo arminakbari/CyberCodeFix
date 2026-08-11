@@ -30,6 +30,37 @@ def scan():
     # Passes data to your professional results page layout view
     return render_template('report.html', url=url, bericht=bericht_content)
 
+from io import BytesIO
+from flask import render_template, request, send_file, make_response
+from xhtml2pdf import pisa
+from llm_logic.translator import generate_bericht
+
+# ... deine bestehenden Routes ...
+
+@app.route('/export_pdf', methods=['POST'])
+def export_pdf():
+    # Holt den generierten HTML-Bericht aus dem Formular/Session
+    bericht_html = request.form.get('bericht_html', '')
+
+    # Erstellt einen In-Memory-Speicher-Buffer für die PDF
+    pdf_buffer = BytesIO()
+
+    # Konvertiert das HTML direkt in eine PDF
+    pisa_status = pisa.CreatePDF(bericht_html, dest=pdf_buffer)
+
+    if pisa_status.err:
+        return "Fehler bei der PDF-Generierung", 500
+
+    pdf_buffer.seek(0)
+
+    # Gibt die Datei direkt als Download an den Browser zurück
+    return send_file(
+        pdf_buffer,
+        mimetype='application/pdf',
+        as_attachment=True,
+        download_name='CyberCodeFix_Report.pdf'
+    )
+
 if __name__ == '__main__':
     # Runs the server locally on port 5000
     app.run(debug=True, port=5000)
