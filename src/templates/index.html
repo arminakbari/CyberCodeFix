@@ -14,7 +14,17 @@
             <div class="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/30">C</div>
             <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">CyberCodeFix</span>
         </div>
-        <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Bachelor Thesis Prototype</span>
+        <div class="flex items-center space-x-4">
+            {% if current_user.is_authenticated %}
+                <a href="/history" class="text-sm font-medium text-slate-400 hover:text-white transition-all">Scan History</a>
+                <span class="text-sm text-slate-400">Hi, <span class="text-slate-200 font-medium">{{ current_user.username }}</span></span>
+                <a href="/logout" class="text-sm font-medium text-slate-400 hover:text-white transition-all">Log out</a>
+            {% else %}
+                <a href="/login" class="text-sm font-medium text-slate-400 hover:text-white transition-all">Log in</a>
+                <a href="/register" class="text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 rounded-lg transition-all">Sign up</a>
+            {% endif %}
+            <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">Bachelor Thesis Prototype</span>
+        </div>
     </div>
 </header>
 
@@ -44,6 +54,13 @@
             <div class="inline-block animate-spin h-8 w-8 border-4 border-indigo-500 border-t-transparent rounded-full"></div>
             <p class="text-sm text-indigo-400 font-medium animate-pulse">The scan-and-remediation workflow is analyzing the target... please allow 2-3 minutes.</p>
         </div>
+
+        {% if not current_user.is_authenticated %}
+        <p class="mt-6 text-center text-xs text-slate-500">
+            Scanning as guest — this report won't be saved.
+            <a href="/login" class="text-indigo-400 hover:text-indigo-300 font-medium">Log in</a> to keep a history of your scans.
+        </p>
+        {% endif %}
     </div>
 </main>
 
@@ -51,12 +68,39 @@
     &copy; 2026 CyberCodeFix — Armin Akbari (Student ID 2211659)
 </footer>
 
+{% if not current_user.is_authenticated %}
+<div id="welcome-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="bg-slate-800 border border-slate-700/50 rounded-2xl p-6 sm:p-8 shadow-2xl max-w-sm w-full text-center">
+        <div class="h-10 w-10 mx-auto rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/30 mb-4">C</div>
+        <h2 class="text-xl font-bold text-white mb-2">Welcome to CyberCodeFix</h2>
+        <p class="text-sm text-slate-400 mb-6">Log in or create an account to keep a history of your scans and reports, or continue as a guest.</p>
+        <div class="space-y-3">
+            <a href="/login" class="block w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 px-4 rounded-xl shadow-lg shadow-indigo-600/20 transition-all">Log in</a>
+            <a href="/register" class="block w-full bg-slate-700 hover:bg-slate-600 text-white font-semibold py-2.5 px-4 rounded-xl transition-all">Create an account</a>
+            <button type="button" onclick="dismissWelcomeModal()" class="block w-full text-sm text-slate-400 hover:text-white py-2 transition-all cursor-pointer">Continue as guest</button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <script>
     function showLoading() {
         document.getElementById('loading').classList.remove('hidden');
         document.getElementById('submit-btn').disabled = true;
         document.getElementById('submit-btn').classList.add('opacity-50', 'cursor-not-allowed');
     }
+
+    function dismissWelcomeModal() {
+        document.getElementById('welcome-modal').classList.add('hidden');
+        sessionStorage.setItem('welcomeModalDismissed', 'true');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var modal = document.getElementById('welcome-modal');
+        if (modal && !sessionStorage.getItem('welcomeModalDismissed')) {
+            modal.classList.remove('hidden');
+        }
+    });
 </script>
 </body>
 </html>

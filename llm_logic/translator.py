@@ -1,5 +1,8 @@
 import os
+import time
 from openai import OpenAI
+
+import logger
 
 # The client automatically reads os.environ.get("OPENAI_API_KEY")
 client = OpenAI()
@@ -9,11 +12,16 @@ def generate_report(json_log_path):
         with open(json_log_path, 'r', encoding='utf-8') as f:
             raw_data = f.read()
     except Exception as e:
+        logger.error(f"Could not read scan file: {e}")
         return f"<div class='error'>Error reading scan file: {str(e)}</div>"
 
     system_prompt = r"""
     You are CyberCodeFix, an AI system for automated vulnerability remediation.
     Your task is to analyze unstructured Nuclei scan results and generate a two-part report as valid HTML (without ```html wrapping).
+
+    Everything inside <!-- --> comments and [bracketed] placeholders below is an instruction
+    for you, not literal content. Never copy instructional text, comments, or bracket markers
+    into your output — replace them entirely with real, specific content about the findings.
 
     Strictly follow this structure and language:
 
@@ -22,7 +30,7 @@ def generate_report(json_log_path):
     <!-- PART 1: FOR LAYPEOPLE / MANAGEMENT -->
     <div class="management-summary">
         <h2>1. Overview & Risk Assessment (Plain-Language)</h2>
-        <p>List ALL identified issues here. Explain each issue in simple everyday language, without jargon.</p>
+        <!-- List ALL identified issues here. Explain each issue in simple everyday language, without jargon. -->
         <ul>
             <li>
                 <strong>[Issue name]:</strong>
@@ -49,6 +57,9 @@ def generate_report(json_log_path):
     </div>
     """
 
+    logger.info("Sending scan data to OpenAI (gpt-4o)...")
+    start = time.perf_counter()
+
     try:
         response = client.chat.completions.create(
             model="gpt-4o",
@@ -58,6 +69,13 @@ def generate_report(json_log_path):
             ],
             temperature=0.2
         )
-        return response.choices[0].message.content
     except Exception as e:
+        logger.error(f"OpenAI API request failed: {e}")
         return f"<div class='error'>Error during OpenAI API request: {str(e)}</div>"
+
+    elapsed = time.perf_counter() - start
+    usage = response.usage
+    tokens_info = f"{usage.total_tokens} tokens ({usage.prompt_tokens} in / {usage.completion_tokens} out)" if usage else "token usage unknown"
+    logger.success(f"Report generated in {elapsed:.1f}s — {tokens_info}")
+
+    return response.choices[0].message.content

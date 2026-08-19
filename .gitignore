@@ -6,3 +6,4 @@ venv/
 scanners/temp.json
 .idea/
 __pycache__/
+*.db

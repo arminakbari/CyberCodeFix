@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scan History - CyberCodeFix</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen flex flex-col justify-between">
+
+<header class="border-b border-slate-800 bg-slate-900/50 backdrop-blur">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+            <div class="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white">C</div>
+            <span class="text-xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 to-cyan-400 bg-clip-text text-transparent">CyberCodeFix</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <span class="text-sm text-slate-400">Hi, <span class="text-slate-200 font-medium">{{ current_user.username }}</span></span>
+            <a href="/logout" class="text-sm font-medium text-slate-400 hover:text-white transition-all">Log out</a>
+            <a href="/" class="text-sm font-medium text-slate-400 hover:text-white transition-all">&larr; Back</a>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-4xl mx-auto px-4 py-12 w-full flex-grow">
+    <div class="mb-8 border-b border-slate-800 pb-6">
+        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-400 px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20">Your Account</span>
+        <h1 class="text-3xl font-extrabold text-white mt-3">Scan History</h1>
+    </div>
+
+    {% if scans %}
+        <div class="space-y-4">
+            {% for scan in scans %}
+                <div class="bg-slate-800/50 border border-slate-700/50 rounded-2xl p-5 sm:p-6 shadow-xl backdrop-blur-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div class="min-w-0">
+                        <p class="font-mono text-cyan-400 text-sm truncate">{{ scan.target_url }}</p>
+                        <p class="text-xs text-slate-500 mt-1">{{ scan.created_at }}</p>
+                    </div>
+                    <div class="flex items-center space-x-3 shrink-0">
+                        <a href="/history/{{ scan.id }}/view" class="text-sm font-medium bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-xl transition-all">View</a>
+                        <a href="/history/{{ scan.id }}/pdf" class="text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl shadow-lg shadow-indigo-600/20 transition-all">PDF</a>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-slate-800/40 border border-slate-700/60 rounded-2xl p-10 text-center shadow-xl backdrop-blur-md">
+            <p class="text-slate-400">You haven't run any scans yet.</p>
+            <a href="/" class="inline-block mt-4 text-sm font-medium text-indigo-400 hover:text-indigo-300">Run your first scan &rarr;</a>
+        </div>
+    {% endif %}
+</main>
+
+<footer class="border-t border-slate-800/60 py-6 text-center text-xs text-slate-500">
+    &copy; 2026 CyberCodeFix — Armin Akbari (Student ID 2211659)
+</footer>
+</body>
+</html>
