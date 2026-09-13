@@ -63,6 +63,34 @@ def parse_findings(raw_data):
     return findings
 
 
+def _extract_response_body(raw_finding, max_bytes=6000):
+    """Pulls the real HTTP response body Nuclei already captured for a finding.
+
+    Nuclei's -include-rr flag (default true in the installed version) puts the full raw
+    request/response pair straight into each finding's own JSON, so no second request to the
+    target is needed — this just reads what Nuclei already observed at scan time.
+
+    Only http-flow findings carry an actual raw HTTP response in this field. Nuclei's
+    javascript-flow templates (e.g. the cookie-without-httponly/secure checks) put their JS
+    return value there instead (e.g. a list of cookie names), which isn't response content to
+    quote back to the model — those findings correctly get no body here and fall back to the
+    existing technology-aware/agnostic guidance. That's expected, not a bug to "fix" later.
+    """
+    response = raw_finding.get("response")
+    if not isinstance(response, str) or not response.startswith("HTTP/"):
+        return None
+
+    parts = response.split("\r\n\r\n", 1)
+    if len(parts) != 2:
+        return None
+
+    body = parts[1].strip()
+    if not body:
+        return None
+
+    return body[:max_bytes]
+
+
 def build_user_message(raw_data, findings, detected_technology=None):
     """Turn parsed findings into per-finding blocks that hand the model authoritative
     risk/CWE data alongside the raw finding it still needs for context.
@@ -79,7 +107,7 @@ def build_user_message(raw_data, findings, detected_technology=None):
     blocks = []
     for i, finding in enumerate(findings, start=1):
         cwe_text = ", ".join(finding["cwe_ids"]) if finding["cwe_ids"] else "not provided by scanner"
-        blocks.append(
+        block = (
             f"Finding {i}:\n"
             f"Template ID: {finding['template_id']}\n"
             f"Name: {finding['name']}\n"
@@ -88,6 +116,14 @@ def build_user_message(raw_data, findings, detected_technology=None):
             f"most appropriate CWE yourself): {cwe_text}\n"
             f"Raw finding data: {json.dumps(finding['raw'])}"
         )
+
+        response_body = _extract_response_body(finding["raw"])
+        if response_body:
+            block += (
+                f"\nRaw HTTP response observed at this URL (trimmed):\n```\n{response_body}\n```"
+            )
+
+        blocks.append(block)
 
     return f"{tech_line}Scan findings:\n\n" + "\n\n".join(blocks)
 
@@ -130,6 +166,13 @@ def generate_report(json_log_path, detected_technology=None):
     Node.js, or anything else) unless that line is present and tells you so directly. Do not let
     any example technology named elsewhere in these instructions influence which stack you write
     the fix for.
+
+    Some findings include a line labeled "Raw HTTP response observed at this URL (trimmed)"
+    containing the real content the target returned. When it's present, write the fix so it
+    directly references and matches that real content (real element names, real attribute names,
+    real structure) instead of a generic or invented example. When it's absent for a finding —
+    the response couldn't be captured, or the page is a client-rendered shell with nothing useful
+    in it — fall back to the technology-aware or technology-agnostic guidance described above.
 
     Strictly follow this structure and language:
 
