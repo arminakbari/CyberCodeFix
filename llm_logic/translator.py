@@ -119,6 +119,12 @@ def generate_report(json_log_path, detected_technology=None):
     already determined from the scanner data, use it exactly as given. Only determine a CWE
     identifier yourself if the user message explicitly says one was not provided by the scanner.
 
+    When a fix is meant to stop an unauthorized user from even knowing a protected resource
+    exists (internal API docs, admin routes, or any other endpoint whose existence itself is
+    sensitive), have it return 404 Not Found for unauthorized requests rather than 403 Forbidden,
+    since a 403 still confirms the resource exists. Use 403 only when confirming existence is
+    acceptable and just permission is being denied.
+
     The user message may include a line stating the target's detected technology. You must not
     assume the target uses any specific web framework, language, or platform (e.g. Nginx, Java,
     Node.js, or anything else) unless that line is present and tells you so directly. Do not let
