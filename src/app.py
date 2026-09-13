@@ -12,7 +12,7 @@ load_dotenv()
 from flask import Flask, request, render_template, send_file
 from flask_login import LoginManager, current_user
 from xhtml2pdf import pisa
-from scanners.scanners import run_nuclei_scan
+from scanners.scanners import run_nuclei_scan, detect_technology
 from llm_logic.translator import generate_report
 from models import db, User, Scan
 from auth import auth_bp
@@ -58,8 +58,11 @@ def scan():
     logger.step("Running nuclei scan...")
     run_nuclei_scan(url, output_path)
 
+    logger.step("Detecting target technology...")
+    detected_technology = detect_technology(url)
+
     logger.step("Generating AI report...")
-    report_content = generate_report(output_path)
+    report_content = generate_report(output_path, detected_technology=detected_technology)
 
     elapsed = time.perf_counter() - start
     logger.success(f"Request complete in {elapsed:.1f}s\n")

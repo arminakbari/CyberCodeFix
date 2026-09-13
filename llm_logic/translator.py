@@ -63,12 +63,18 @@ def parse_findings(raw_data):
     return findings
 
 
-def build_user_message(raw_data, findings):
+def build_user_message(raw_data, findings, detected_technology=None):
     """Turn parsed findings into per-finding blocks that hand the model authoritative
-    risk/CWE data alongside the raw finding it still needs for context."""
+    risk/CWE data alongside the raw finding it still needs for context.
+
+    detected_technology is separate context about the scanned target's stack (e.g. from a
+    technology-fingerprinting scan), not a vulnerability finding — it is never added to
+    findings, SEVERITY_MAP, or parse_findings, only surfaced as a standalone line here."""
+    tech_line = f"Detected target technology: {detected_technology}\n\n" if detected_technology else ""
+
     if not findings:
         logger.warn("No findings could be parsed from scan data; falling back to raw scan data only")
-        return f"Raw scan data:\n{raw_data}"
+        return f"{tech_line}Raw scan data:\n{raw_data}"
 
     blocks = []
     for i, finding in enumerate(findings, start=1):
@@ -83,10 +89,10 @@ def build_user_message(raw_data, findings):
             f"Raw finding data: {json.dumps(finding['raw'])}"
         )
 
-    return "Scan findings:\n\n" + "\n\n".join(blocks)
+    return f"{tech_line}Scan findings:\n\n" + "\n\n".join(blocks)
 
 
-def generate_report(json_log_path):
+def generate_report(json_log_path, detected_technology=None):
     try:
         with open(json_log_path, 'r', encoding='utf-8') as f:
             raw_data = f.read()
@@ -97,7 +103,7 @@ def generate_report(json_log_path):
     findings = parse_findings(raw_data)
     logger.info(f"Parsed {len(findings)} finding(s) from scan data")
 
-    user_message = build_user_message(raw_data, findings)
+    user_message = build_user_message(raw_data, findings, detected_technology)
 
     system_prompt = r"""
     You are CyberCodeFix, an AI system for automated vulnerability remediation.
@@ -112,6 +118,12 @@ def generate_report(json_log_path):
     your output, do not re-assess or override it. If a finding also includes a CWE identifier
     already determined from the scanner data, use it exactly as given. Only determine a CWE
     identifier yourself if the user message explicitly says one was not provided by the scanner.
+
+    The user message may include a line stating the target's detected technology. You must not
+    assume the target uses any specific web framework, language, or platform (e.g. Nginx, Java,
+    Node.js, or anything else) unless that line is present and tells you so directly. Do not let
+    any example technology named elsewhere in these instructions influence which stack you write
+    the fix for.
 
     Strictly follow this structure and language:
 
@@ -142,7 +154,14 @@ def generate_report(json_log_path):
         <p><strong>CWE / Category:</strong> [e.g. CWE-200 / Misconfiguration]</p>
         <p><strong>Recommended action:</strong> [Short technical description]</p>
         <pre><code>
-        <!-- Insert the exact, validated code patch here (Nginx, Java, Node.js, etc.) -->
+        <!-- Insert the exact, validated code patch here. If a detected target technology is
+        provided in the user message below, write the fix specifically for that technology.
+        If no target technology is provided, do NOT invent or guess a specific framework or
+        language, instead give the fix as precise, technology-agnostic detail (exact header
+        names and values, exact config keys and values, exact attribute names) specific enough
+        that a developer in any stack could apply it directly, and only add a short illustrative
+        example in a widely-known technology if it genuinely clarifies the fix without implying
+        it's the target's actual stack. -->
         </code></pre>
     </div>
     """

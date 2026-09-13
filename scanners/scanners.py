@@ -2,6 +2,7 @@ import subprocess
 import os
 import json
 import time
+import tempfile
 
 import logger
 
@@ -78,3 +79,79 @@ def run_nuclei_scan(url, output_file):
         logger.success(f"Scan finished in {elapsed:.1f}s — {findings} finding(s) written to {output_file}")
     else:
         logger.warn(f"Scan finished in {elapsed:.1f}s — no findings detected")
+
+
+def detect_technology(url, timeout_seconds=30):
+    """Runs a separate, lightweight Nuclei pass using its technology-fingerprinting
+    templates (tag: tech, e.g. http/technologies/tech-detect.yaml's Wappalyzer-style
+    matchers) to identify the scanned target's stack. This is informational context for
+    the report generator, not a vulnerability finding — it is fully independent of the
+    -tags swagger,config,cookie,xss scan and its output file.
+
+    Returns a detected technology string (e.g. "next.js", "python"), or None if nothing
+    meaningful was identified, nuclei isn't available, or detection didn't finish in time.
+    Never raises — a failed or inconclusive detection must not block the rest of the flow.
+    """
+    nuclei_path = os.environ.get("NUCLEI_PATH", "nuclei")
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        output_file = os.path.join(tmp_dir, "tech.jsonl")
+        command = [
+            nuclei_path,
+            "-u", url,
+            "-jsonl",
+            "-o", output_file,
+            "-tags", "tech",
+            "-timeout", "3",   # short per-request timeout: fingerprinting, not crawling
+            "-rl", "150",
+            "-c", "25",
+            "-silent",
+        ]
+
+        logger.info(f"nuclei tech-detection command: {' '.join(command)}")
+
+        try:
+            subprocess.run(
+                command,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=timeout_seconds,
+            )
+        except FileNotFoundError:
+            logger.warn(
+                f"Could not find the nuclei binary ('{nuclei_path}') for technology "
+                f"detection; skipping."
+            )
+            return None
+        except subprocess.TimeoutExpired:
+            logger.warn(f"Technology detection did not finish within {timeout_seconds}s; skipping.")
+            return None
+
+        if not os.path.exists(output_file):
+            return None
+
+        technologies = []
+        try:
+            with open(output_file, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        data = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    name = data.get("matcher-name") or (data.get("info") or {}).get("name")
+                    if name and name not in technologies:
+                        technologies.append(name)
+        except Exception as e:
+            logger.warn(f"Could not parse technology detection output: {e}")
+            return None
+
+    if not technologies:
+        logger.info("No target technology detected")
+        return None
+
+    detected = ", ".join(technologies)
+    logger.info(f"Detected target technology: {detected}")
+    return detected

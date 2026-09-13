@@ -8,3 +8,7 @@ scanners/temp.json
 __pycache__/
 *.db
 Claude outputs/
+
+# Chapter 6 evaluation targets: throwaway, deliberately vulnerable local test sites.
+# Not part of the CyberCodeFix product and must never be pushed to GitHub.
+eval_targets/
